@@ -258,12 +258,24 @@
     var body = b64url(nonce) + '.' + b64url(chacha20(key, nonce, 1, utf8(JSON.stringify(d))));
     btn.disabled = true; btn.textContent = t('sending'); msg.className = 'msg'; msg.textContent = '';
     var since = Math.floor(Date.now() / 1000) - 5;
-    function post(n) {
-      return fetch(RELAY + topic, { method: 'POST', body: body }).then(function (r) {
-        if (!r.ok) { var er = new Error('http'); er.status = r.status; throw er; }
+    /* three ways to hand the message to the relay: a normal POST, then the same by a plain GET link,
+       then a GET that the browser sends without waiting for an answer (works even when a blocker or
+       the browser refuses to let this page read the answer) */
+    function send() {
+      var base = RELAY + topic;
+      function ok(r) { if (!r.ok) { var er = new Error('http'); er.status = r.status; throw er; } }
+      return fetch(base, { method: 'POST', body: body }).then(ok).catch(function (e) {
+        if (e && e.status) throw e;
+        return fetch(base + '/publish?message=' + encodeURIComponent(body)).then(ok);
       }).catch(function (e) {
+        if (e && e.status) throw e;
+        return fetch(base + '/publish?message=' + encodeURIComponent(body), { mode: 'no-cors' });
+      });
+    }
+    function post(n) {
+      return send().catch(function (e) {
         // busy relay (429), relay error (5xx) or a hiccup in the network: try again a moment later
-        if (n < 3 && (!e.status || e.status === 429 || e.status >= 500)) {
+        if (n < 2 && (!e.status || e.status === 429 || e.status >= 500)) {
           return new Promise(function (go) { setTimeout(go, 1500 * (n + 1)); }).then(function () { return post(n + 1); });
         }
         throw e;
