@@ -238,14 +238,14 @@
   }
 
   function waitForAck(since) {
-    var until = Date.now() + 90000;
+    var until = Date.now() + 90000;   // the free relay allows about one request per 5 s: ask every 6 s
     (function poll() {
       if (Date.now() > until) return;
       fetch(RELAY + topic + '/json?poll=1&since=' + since).then(function (r) { return r.text(); }).then(function (txt) {
         var got = txt.split('\n').some(function (l) { try { return JSON.parse(l).message === 'ack'; } catch (e) { return false; } });
         if (got) { $('doneH').textContent = t('done.got'); $('doneP').textContent = t('done.gotp'); $('doneH').removeAttribute('data-t'); $('doneP').removeAttribute('data-t'); }
-        else setTimeout(poll, 2500);
-      }).catch(function () { setTimeout(poll, 4000); });
+        else setTimeout(poll, 6000);
+      }).catch(function () { setTimeout(poll, 8000); });
     })();
   }
 
