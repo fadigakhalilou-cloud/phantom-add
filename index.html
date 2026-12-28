@@ -258,13 +258,24 @@
     var body = b64url(nonce) + '.' + b64url(chacha20(key, nonce, 1, utf8(JSON.stringify(d))));
     btn.disabled = true; btn.textContent = t('sending'); msg.className = 'msg'; msg.textContent = '';
     var since = Math.floor(Date.now() / 1000) - 5;
-    fetch(RELAY + topic, { method: 'POST', body: body }).then(function (r) {
-      if (!r.ok) throw new Error(r.status);
+    function post(n) {
+      return fetch(RELAY + topic, { method: 'POST', body: body }).then(function (r) {
+        if (!r.ok) { var er = new Error('http'); er.status = r.status; throw er; }
+      }).catch(function (e) {
+        // busy relay (429), relay error (5xx) or a hiccup in the network: try again a moment later
+        if (n < 3 && (!e.status || e.status === 429 || e.status >= 500)) {
+          return new Promise(function (go) { setTimeout(go, 1500 * (n + 1)); }).then(function () { return post(n + 1); });
+        }
+        throw e;
+      });
+    }
+    post(0).then(function () {
       $('form').classList.add('hide'); $('done').classList.remove('hide');
       waitForAck(since);
-    }).catch(function () {
+    }).catch(function (e) {
       btn.disabled = false; btn.textContent = t('send');
-      msg.className = 'msg bad'; msg.textContent = t('fail');
+      msg.className = 'msg bad';
+      msg.textContent = t('fail') + ' [' + (e && e.status ? 'HTTP ' + e.status : (e && e.name) || 'network') + ']';
     });
   };
 })();
