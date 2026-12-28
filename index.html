@@ -35,8 +35,6 @@
   .msg.ok { color: var(--ok); font-weight: 700; } .msg.bad { color: var(--bad); font-weight: 700; }
   .safe { margin-top: 16px; font-size: 13px; color: var(--muted); }
   .done { text-align: center; padding: 26px 8px; } .done .big { font-size: 56px; line-height: 1; }
-  .done.warn .big { color: #ffb020; }
-  .done a { color: var(--accent); font-weight: 700; }
   .hide { display: none !important; }
 </style>
 </head>
@@ -96,7 +94,6 @@
     <div class="big">✓</div>
     <h1 id="doneH" data-t="done.h">Sent!</h1>
     <p class="lead" id="doneP" data-t="done.wait">Look at your TV. If it doesn't show up within a few seconds, check that the TV is connected to the internet.</p>
-    <p><a id="chk" href="#" target="_blank" rel="noopener" data-t="check">Check that the message arrived</a></p>
   </div>
 </main>
 <script>
@@ -119,8 +116,7 @@
       'm3u.bad': "This link doesn't contain a username and password.", 'm3u.ok': '✓ Filled in from the link.',
       fail: "Couldn't send. Check your phone's internet and try again.",
       'done.h': 'Sent!', 'done.wait': "Look at your TV. If it doesn't show up within a few seconds, check that the TV is connected to the internet.",
-      'done.got': 'Your TV received it', 'done.gotp': 'You can close this page now. Enjoy!',
-      'done.blind': 'Sent, but not confirmed', 'done.blindp': "Your phone could not read the answer of the relay. Look at your TV. If nothing appears, tap the link below: if you see a long text there, the message arrived and the problem is on the TV side; if the page is empty, it never arrived.", check: 'Check that the message arrived'
+      'done.got': 'Your TV received it', 'done.gotp': 'You can close this page now. Enjoy!'
     },
     ar: {
       lang: 'English', 'nocode.h': 'امسح الرمز الظاهر على التلفزيون',
@@ -136,8 +132,7 @@
       'm3u.bad': 'هذا الرابط لا يحتوي على اسم مستخدم وكلمة مرور.', 'm3u.ok': '✓ تمت التعبئة من الرابط.',
       fail: 'تعذّر الإرسال. تحقّق من اتصال هاتفك بالإنترنت وحاول مرة أخرى.',
       'done.h': 'تم الإرسال!', 'done.wait': 'انظر إلى التلفزيون. إن لم تظهر خلال ثوانٍ، تأكّد أن التلفزيون متصل بالإنترنت.',
-      'done.got': 'استلمها التلفزيون', 'done.gotp': 'يمكنك إغلاق هذه الصفحة الآن. استمتع!',
-      'done.blind': 'أُرسلت لكن لم يتأكد وصولها', 'done.blindp': 'لم يستطع هاتفك قراءة رد خدمة الربط. انظر إلى التلفزيون. إن لم يظهر شيء فاضغط الرابط أدناه: إن رأيت نصا طويلا هناك فالرسالة وصلت والمشكلة في جهة التلفزيون، وإن كانت الصفحة فارغة فلم تصل أصلا.', check: 'تحقّق من وصول الرسالة'
+      'done.got': 'استلمها التلفزيون', 'done.gotp': 'يمكنك إغلاق هذه الصفحة الآن. استمتع!'
     }
   };
   var lang = null, mode = 'xtream';
@@ -269,12 +264,12 @@
     function send() {
       var base = RELAY + topic;
       function ok(r) { if (!r.ok) { var er = new Error('http'); er.status = r.status; throw er; } }
-      return fetch(base, { method: 'POST', body: body }).then(ok).then(function () { return 'ok'; }).catch(function (e) {
+      return fetch(base, { method: 'POST', body: body }).then(ok).catch(function (e) {
         if (e && e.status) throw e;
-        return fetch(base + '/publish?message=' + encodeURIComponent(body)).then(ok).then(function () { return 'ok'; });
+        return fetch(base + '/publish?message=' + encodeURIComponent(body)).then(ok);
       }).catch(function (e) {
         if (e && e.status) throw e;
-        return fetch(base + '/publish?message=' + encodeURIComponent(body), { mode: 'no-cors' }).then(function () { return 'blind'; });
+        return fetch(base + '/publish?message=' + encodeURIComponent(body), { mode: 'no-cors' });
       });
     }
     function post(n) {
@@ -286,13 +281,8 @@
         throw e;
       });
     }
-    post(0).then(function (how) {
+    post(0).then(function () {
       $('form').classList.add('hide'); $('done').classList.remove('hide');
-      $('chk').href = RELAY + topic + '/json?poll=1&since=' + since;
-      if (how === 'blind') {   // the phone could not read the relay's answer, so it cannot say that the message arrived
-        $('doneH').textContent = t('done.blind'); $('doneP').textContent = t('done.blindp');
-        $('doneH').removeAttribute('data-t'); $('doneP').removeAttribute('data-t'); $('done').classList.add('warn');
-      }
       waitForAck(since);
     }).catch(function (e) {
       btn.disabled = false; btn.textContent = t('send');
